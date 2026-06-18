@@ -1,0 +1,174 @@
+<!-- Chase Sapphire Reserve Value Survey - single-file, no build step, no dependencies -->
+<style>
+  :root {
+    --blue: #2563eb; --blue-bg: #eff6ff; --blue-border: #60a5fa;
+    --slate900: #0f172a; --slate700: #334155; --slate600: #475569;
+    --slate500: #64748b; --slate400: #94a3b8; --slate200: #e2e8f0;
+    --slate100: #f1f5f9; --slate50: #f8fafc;
+    --green600: #16a34a; --green500: #22c55e; --yellow: #eab308; --red: #ef4444;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; background: #fff; color: var(--slate700);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .wrap { max-width: 28rem; margin: 0 auto; padding: 20px 16px 200px; }
+  h1 { font-size: 1.25rem; font-weight: 700; color: var(--slate900); line-height: 1.2; margin: 0; }
+  .intro { font-size: 0.875rem; color: var(--slate500); margin: 6px 0 0; line-height: 1.4; }
+  .cards { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .card {
+    border: 1px solid var(--slate200); border-radius: 16px; padding: 16px;
+    background: #fff; transition: all .15s;
+  }
+  .card.on { border-color: var(--blue-border); background: var(--blue-bg); }
+  .card.no { background: var(--slate50); opacity: .6; }
+  .row { display: flex; align-items: flex-start; gap: 12px; }
+  .icon { font-size: 1.5rem; line-height: 1; margin-top: 2px; }
+  .q { font-weight: 600; color: var(--slate900); font-size: 15px; line-height: 1.25; margin: 0; }
+  .sub { font-size: 0.75rem; color: var(--slate500); margin: 2px 0 0; }
+  .credit { font-size: 0.75rem; font-weight: 500; color: var(--slate600); margin: 4px 0 0; }
+  .note { font-size: 0.75rem; color: var(--blue); margin: 8px 0 0; line-height: 1.4; display: none; }
+  .card.on .note { display: block; }
+  .btns { display: flex; gap: 8px; margin-top: 12px; }
+  .btn {
+    flex: 1; padding: 10px; border: none; border-radius: 12px; font-size: 0.875rem;
+    font-weight: 600; background: var(--slate100); color: var(--slate600); cursor: pointer;
+    transition: transform .1s;
+  }
+  .btn:active { transform: scale(.95); }
+  .card.on .btn.yes { background: var(--blue); color: #fff; }
+  .card.no .btn.no { background: var(--slate600); color: #fff; }
+  .bar {
+    position: fixed; bottom: 0; left: 0; right: 0; background: #fff;
+    border-top: 2px solid var(--slate200); padding: 12px 16px 16px;
+    box-shadow: 0 -4px 12px rgba(0,0,0,.06);
+  }
+  .bar-inner { max-width: 28rem; margin: 0 auto; }
+  .bar-top { display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; margin-bottom: 8px; }
+  .bar-top span { color: var(--slate500); }
+  .reset { color: var(--slate400); text-decoration: underline; background: none; border: none; cursor: pointer; font-size: 0.75rem; }
+  .track { width: 100%; background: var(--slate100); border-radius: 999px; height: 10px; overflow: hidden; margin-bottom: 8px; }
+  .fill { height: 10px; border-radius: 999px; background: var(--green500); width: 0; transition: width .3s; }
+  .fill.neg { background: var(--blue-border); }
+  .net-row { display: flex; justify-content: space-between; align-items: center; }
+  .net-label { font-size: 0.875rem; font-weight: 600; color: var(--slate900); }
+  .net-val { font-size: 1.25rem; font-weight: 700; color: var(--green600); }
+  .net-val.neg { color: var(--red); }
+  .verdict { color: #fff; font-size: 0.875rem; font-weight: 500; border-radius: 12px; padding: 8px 12px; margin-top: 10px; text-align: center; display: none; }
+  .foot { font-size: 11px; color: var(--slate400); margin-top: 16px; line-height: 1.4; }
+</style>
+
+<div class="wrap">
+  <h1>Should you get the Chase Sapphire Reserve?</h1>
+  <p class="intro">$795/year. Tap the credits you'd actually use based on how you already spend. Only count what you'd pay for anyway.</p>
+  <div class="cards" id="cards"></div>
+  <p class="foot">
+    Doesn't include the 150k-point welcome bonus (~$2,000+ in travel) or ongoing points earning (8x travel, 4x direct flights/hotels, 3x dining), which add value on top. Most credits require activation and expire if unused. Verify current terms at chase.com before applying.
+  </p>
+</div>
+
+<div class="bar">
+  <div class="bar-inner">
+    <div class="bar-top">
+      <span id="summary">Credits $0 &minus; fee $795</span>
+      <button class="reset" id="reset" style="display:none">Reset</button>
+    </div>
+    <div class="track"><div class="fill" id="fill"></div></div>
+    <div class="net-row">
+      <span class="net-label">Net value</span>
+      <span class="net-val" id="net">&minus;$795</span>
+    </div>
+    <div class="verdict" id="verdict"></div>
+  </div>
+</div>
+
+<script>
+  var FEE = 795;
+  var QUESTIONS = [
+    { id:"travel", icon:"\u2708\uFE0F", q:"Spend $300+/year on travel?", sub:"Flights, hotels, transit, rideshare, parking", credit:"$300 travel credit", value:300, note:"The easiest one \u2014 auto-applies to almost any travel charge." },
+    { id:"edit", icon:"\uD83C\uDFE8", q:"Book 2 prepaid hotel stays/year?", sub:"Through The Edit by Chase Travel", credit:"Up to $500 ($250 \u00D7 2)", value:500, note:"Must book through Chase's hotel portal. Great if you'd travel anyway." },
+    { id:"hotel250", icon:"\uD83D\uDECF\uFE0F", q:"Book one 2+ night hotel stay in 2026?", sub:"Prepaid, through Chase Travel", credit:"$250 (2026 only)", value:250, note:"Can often stack with an Edit credit on the same stay." },
+    { id:"dining", icon:"\uD83C\uDF7D\uFE0F", q:"Nice dinner out ~$150, twice a year?", sub:"Restaurants in the Exclusive Tables program", credit:"$300 dining ($150 \u00D7 2)", value:300, note:"Your dinner example fits right here." },
+    { id:"stubhub", icon:"\uD83C\uDFAB", q:"Buy event tickets twice a year?", sub:"Concerts, theater, sports via StubHub/viagogo", credit:"$300 ($150 \u00D7 2)", value:300, note:"Broadway, concerts, games \u2014 anything on StubHub or viagogo." },
+    { id:"lyft", icon:"\uD83D\uDE97", q:"Take a Lyft at least once a month?", sub:"~$10+ per ride, in-app", credit:"$120 ($10/month)", value:120, note:"Resets monthly if unused." },
+    { id:"apple", icon:"\uD83C\uDFAC", q:"Use Apple TV+ and Apple Music?", sub:"Or would, if it were free", credit:"~$288/year", value:288, note:"Only real value if you'd otherwise pay. Activation required." },
+    { id:"peloton", icon:"\uD83D\uDEB4", q:"Have a Peloton membership?", sub:"Or planning to get one", credit:"$120 ($10/month)", value:120, note:"Only counts if you actually hold a membership." },
+    { id:"lounge", icon:"\uD83D\uDECB\uFE0F", q:"Use airport lounges a few times a year?", sub:"Priority Pass + Chase Sapphire Lounges", credit:"~$200+ (conservative)", value:200, note:"Chase advertises $850+ for frequent flyers." },
+    { id:"global", icon:"\uD83D\uDEC2", q:"Renew Global Entry / TSA PreCheck soon?", sub:"Within the next 4 years", credit:"$120 / 4yrs (~$30/yr)", value:30, note:"Amortized across 4 years." }
+  ];
+
+  var answers = {};
+
+  function render() {
+    var c = document.getElementById("cards");
+    c.innerHTML = "";
+    QUESTIONS.forEach(function(item) {
+      var state = answers[item.id];
+      var card = document.createElement("div");
+      card.className = "card" + (state === true ? " on" : state === false ? " no" : "");
+      card.innerHTML =
+        '<div class="row">' +
+          '<span class="icon">' + item.icon + '</span>' +
+          '<div style="flex:1;min-width:0">' +
+            '<p class="q">' + item.q + '</p>' +
+            '<p class="sub">' + item.sub + '</p>' +
+            '<p class="credit">' + item.credit + '</p>' +
+          '</div>' +
+        '</div>' +
+        '<p class="note">' + item.note + '</p>' +
+        '<div class="btns">' +
+          '<button class="btn yes" data-id="' + item.id + '" data-val="yes">Yes</button>' +
+          '<button class="btn no" data-id="' + item.id + '" data-val="no">No</button>' +
+        '</div>';
+      c.appendChild(card);
+    });
+    document.querySelectorAll(".btn").forEach(function(b) {
+      b.addEventListener("click", function() {
+        var id = b.getAttribute("data-id");
+        var val = b.getAttribute("data-val") === "yes";
+        if (answers[id] === val) { delete answers[id]; }
+        else { answers[id] = val; }
+        render();
+        update();
+      });
+    });
+  }
+
+  function update() {
+    var total = QUESTIONS.reduce(function(s, q) { return answers[q.id] === true ? s + q.value : s; }, 0);
+    var net = total - FEE;
+    var answered = Object.keys(answers).length;
+    var pct = Math.min(100, Math.round((total / FEE) * 100));
+
+    document.getElementById("summary").innerHTML = "Credits $" + total + " &minus; fee $" + FEE;
+    var fill = document.getElementById("fill");
+    fill.style.width = pct + "%";
+    fill.className = "fill" + (net < 0 ? " neg" : "");
+
+    var netEl = document.getElementById("net");
+    netEl.innerHTML = (net >= 0 ? "+$" : "&minus;$") + Math.abs(net);
+    netEl.className = "net-val" + (net < 0 ? " neg" : "");
+
+    document.getElementById("reset").style.display = answered > 0 ? "block" : "none";
+
+    var v = document.getElementById("verdict");
+    if (answered === 0) { v.style.display = "none"; return; }
+    var txt, color;
+    if (net >= 500) { txt = "\uD83C\uDF89 Strong yes \u2014 pays for itself with room to spare."; color = "var(--green600)"; }
+    else if (net >= 0) { txt = "\u2705 Yes \u2014 you'd come out ahead on credits alone."; color = "var(--green500)"; }
+    else if (net >= -200) { txt = "\uD83E\uDD14 Close \u2014 points earning could push you over."; color = "var(--yellow)"; }
+    else { txt = "\u26A0\uFE0F Probably not \u2014 too much left on the table."; color = "var(--red)"; }
+    v.textContent = txt;
+    v.style.background = color;
+    v.style.display = "block";
+  }
+
+  document.getElementById("reset").addEventListener("click", function() {
+    answers = {};
+    render();
+    update();
+  });
+
+  render();
+  update();
+</script>
